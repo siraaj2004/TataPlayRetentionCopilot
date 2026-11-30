@@ -32,6 +32,34 @@ number in this README. The brief's reference checkpoints match exactly
 except for the two Part B values already inside their stated tolerances
 (see Part B).
 
+**Fixes applied 2026-11-30** (after an independent ChatGPT grading of
+50/100 — A 12/16, B 15/28, C 10/18, D 13/38 — whose corrected code was
+*not* used: it was written for a different dataset schema and added
+real OpenAI/Anthropic providers, which this brief forbids). Only three
+valid fixes, all in this repo's own schema, were applied:
+1. **Part A** — `outputs/validation_report.csv` is now written by every
+   Part A run (17 checks: row counts before/after cleaning, duplicate
+   and orphan counts, negative-amount flags, missing values), and
+   tickets.csv now has the same foreign-key check as recharges
+   (0 orphan tickets; 4 unreadable texts). Negative recharge amounts
+   are flagged and counted, never silently filled — there are 0.
+2. **Part B** — `feature_engineering.py` now filters recharges to the
+   last six months explicitly (`recharge_date >= 2025-10-01`, SNAP
+   2026-03-31). The generated data only spans Oct 2025–Mar 2026, so
+   this changes nothing numerically: a clean re-run reproduces every
+   Part B number exactly (test 310/67/29/74, F1 0.607, cost INR 54,900).
+   The other ChatGPT claims did not apply here — scaling was already
+   inside Pipelines, the threshold was already chosen on validation
+   only, and tuned models were already used for final evaluation.
+3. **Part D** — `outputs/extraction_ground_truth.csv` is now written
+   by every Part D run: extracted category vs `tickets.true_category`
+   (131/146 correct, 89.73%), extracted subscriber_id vs
+   `tickets.subscriber_id` (71/71 correct when the text states an ID,
+   75/75 correctly None when it does not), 0 ID-existence failures and
+   0 ID-vs-text failures. Reporting only — extraction itself is
+   unchanged. No real LLM provider was added: every call still goes
+   through the supplied offline `mock_llm.py`.
+
 ## Reproduce
 
 Run the commands below in order, from the repository root. They were run with

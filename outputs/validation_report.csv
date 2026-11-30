@@ -1,0 +1,18 @@
+check,table,count,detail
+subscribers_raw_rows,subscribers,2415,rows in data/raw/subscribers.csv
+subscribers_exact_duplicates_removed,subscribers,15,exact duplicate subscriber rows removed
+subscribers_clean_rows,subscribers,2400,rows in data/clean/subscribers.csv
+subscribers_churned,subscribers,514,21.42% churned
+subscribers_missing_age_clean,subscribers,104,age left missing (imputation belongs in Part B)
+subscribers_missing_payment_mode_clean,subscribers,114,payment_mode left missing (imputation belongs in Part B)
+recharges_raw_rows,recharges,13055,rows in data/raw/recharges.csv
+recharges_exact_duplicates_removed,recharges,60,exact duplicate recharge rows removed
+recharges_orphan_subscriber_id_removed,recharges,10,rows whose subscriber_id does not exist in subscribers.csv
+recharges_negative_amounts_raw,recharges,0,"negative amounts in raw data — flagged only, never filled"
+recharges_negative_amounts_clean,recharges,0,negative amounts in clean data
+recharges_non_numeric_amounts_rebuilt,recharges,366,amounts rebuilt from monthly_recharge_inr
+recharges_clean_rows,recharges,12985,rows in data/clean/recharges.csv
+tickets_raw_rows,tickets,150,rows in data/raw/tickets.csv
+tickets_orphan_subscriber_id,tickets,0,tickets whose subscriber_id does not exist in subscribers.csv
+tickets_unreadable_text,tickets,4,tickets with text '...' (excluded from classification)
+tickets_missing_subscriber_id,tickets,0,tickets with no subscriber_id

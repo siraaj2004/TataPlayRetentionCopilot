@@ -3,7 +3,9 @@
 Reads data/raw/*.csv, audits the raw tables, cleans them in pandas
 (no missing value is filled in this Part — imputation belongs inside
 the Part B pipeline, after the split), writes data/clean/*.csv and
-data/tataplay.db, and runs the four queries in sql/queries.sql.
+data/tataplay.db, writes outputs/validation_report.csv (foreign-key
+checks for recharges and tickets, negative-amount flags, row counts
+before/after cleaning), and runs the four queries in sql/queries.sql.
 
 Run from the repository root:
     python -m src.part_a_data_foundation
@@ -11,10 +13,11 @@ Run from the repository root:
 """
 import pandas as pd
 
-from .audit_data import audit_recharges, audit_subscribers
+from .audit_data import audit_recharges, audit_subscribers, audit_tickets
 from .clean_data import clean_recharges, clean_subscribers
 from .database import save_clean_tables, write_database
 from .sql_runner import run_queries
+from .validation_report import write_validation_report
 
 RAW = "data/raw"
 
@@ -24,12 +27,19 @@ def run_part_a():
     subs_raw = pd.read_csv(f"{RAW}/subscribers.csv")
     rech_raw = pd.read_csv(f"{RAW}/recharges.csv")
     plans_raw = pd.read_csv(f"{RAW}/plans.csv")
+    tickets_raw = pd.read_csv(f"{RAW}/tickets.csv")
 
     audit_subscribers(subs_raw)
     audit_recharges(rech_raw, subs_raw)
+    audit_tickets(tickets_raw, subs_raw)
 
     subs = clean_subscribers(subs_raw)
     rech = clean_recharges(rech_raw, subs)
+
+    # Written validation report (added 2026-11-30): foreign-key
+    # checks for recharges AND tickets, negative-amount flags, and
+    # row counts before/after cleaning — see validation_report.py.
+    write_validation_report(subs_raw, rech_raw, tickets_raw, subs, rech)
 
     save_clean_tables(subs, rech, plans_raw)
     write_database(subs, rech, plans_raw)

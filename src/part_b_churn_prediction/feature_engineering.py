@@ -18,6 +18,12 @@ by the Part B brief. The two leakage columns -- closure_request_logged
 import pandas as pd
 
 SNAP = pd.Timestamp("2026-03-31")
+# Start of the last six months before SNAP. The generated data only
+# spans Oct 2025–Mar 2026 (earliest recharge 2025-10-01), so this
+# filter is numerically a no-op on this data — but the window must
+# be explicit in the code, not implied by the data: n_success_6m /
+# n_failed_6m must be six-month counts, not all-time counts.
+SIX_MONTHS_START = pd.Timestamp("2025-10-01")
 
 NUMERIC_FEATURES = [
     "tenure_months", "age", "add_on_count", "monthly_recharge_inr",
@@ -33,12 +39,16 @@ TARGET = "churned"
 def build_recharge_features(recharges):
     """Aggregate clean recharges per subscriber as of SNAP.
 
-    Returns a frame indexed by subscriber_id with n_success_6m,
-    n_failed_6m and recency_days. Subscribers with no recharge rows
-    are absent here; the caller fills their counts with 0.
+    Only recharges in the last six months (recharge_date >=
+    2025-10-01) are counted, so n_success_6m / n_failed_6m are
+    six-month counts. Returns a frame indexed by subscriber_id with
+    n_success_6m, n_failed_6m and recency_days. Subscribers with no
+    recharge rows are absent here; the caller fills their counts
+    with 0.
     """
     rech = recharges.copy()
     rech["recharge_date"] = pd.to_datetime(rech["recharge_date"])
+    rech = rech[rech["recharge_date"] >= SIX_MONTHS_START]
     success = rech[rech["status"] == "success"]
     failed = rech[rech["status"] == "failed"]
 

@@ -25,6 +25,7 @@ ticket_id, status, attempts, and the record via model_dump_json()
 or null.
 """
 import json
+import re
 from pathlib import Path
 
 import mock_llm
@@ -100,6 +101,88 @@ def extract_one(ticket_text):
     return None, "manual_review", attempts, first_failure
 
 
+def evaluate_extraction_ground_truth(rows, tickets, valid_subscriber_ids):
+    """Score extracted records against the tickets' ground truth.
+
+    Reporting / evaluation only — it never changes an extraction.
+    tickets.csv carries the ground truth for every ticket:
+    true_category and the subscriber_id column. For each valid
+    extraction it checks:
+      * extracted category == true_category
+      * extracted subscriber_id == tickets.subscriber_id
+      * extracted subscriber_id exists in the subscriber table
+        (or is None when the text carries no ID)
+      * extracted subscriber_id matches the ID stated in the ticket
+        text, if the text states one (regex TP#####)
+    Returns (eval_df, summary_dict).
+    """
+    by_id = tickets.set_index("ticket_id")
+    eval_rows = []
+    for row in rows:
+        ticket = by_id.loc[row["ticket_id"]]
+        record = json.loads(row["record"]) if row["record"] else None
+        id_in_text_match = re.search(r"TP\d{5}", str(ticket["text"]))
+        id_in_text = id_in_text_match.group(0) if id_in_text_match else None
+        if record is None:
+            eval_rows.append({
+                "ticket_id": row["ticket_id"], "status": row["status"],
+                "true_category": ticket["true_category"],
+                "extracted_category": None, "category_correct": None,
+                "true_subscriber_id": ticket["subscriber_id"],
+                "extracted_subscriber_id": None,
+                "subscriber_id_correct": None,
+                "subscriber_id_exists_in_subscribers": None,
+                "id_in_text": id_in_text, "id_matches_text": None,
+            })
+            continue
+        extracted_id = record.get("subscriber_id")
+        eval_rows.append({
+            "ticket_id": row["ticket_id"], "status": row["status"],
+            "true_category": ticket["true_category"],
+            "extracted_category": record.get("category"),
+            "category_correct": bool(record.get("category") == ticket["true_category"]),
+            "true_subscriber_id": ticket["subscriber_id"],
+            "extracted_subscriber_id": extracted_id,
+            "subscriber_id_correct": bool(extracted_id == ticket["subscriber_id"]),
+            "subscriber_id_exists_in_subscribers": bool(
+                extracted_id is None or extracted_id in valid_subscriber_ids),
+            "id_in_text": id_in_text,
+            "id_matches_text": bool(
+                extracted_id == id_in_text if id_in_text else extracted_id is None),
+        })
+    eval_df = pd.DataFrame(eval_rows)
+    valid = eval_df[eval_df["status"] == "valid"]
+    # NOTE: do NOT use (~series).sum() here — the column is object
+    # dtype (None in manual_review rows), so ~True is -2 in Python.
+    # Compare with == False instead.
+    # subscriber_id: tickets.subscriber_id is the ground-truth ID
+    # for every ticket, but only 71 ticket texts actually state an
+    # ID. An extraction that returns None when the text states no ID
+    # is correct, so report that separately from the raw 71/146.
+    present = valid[valid["id_in_text"].notna()]
+    absent = valid[valid["id_in_text"].isna()]
+    summary = {
+        "n_valid": int(len(valid)),
+        "category_correct": int(valid["category_correct"].sum()),
+        "category_accuracy_valid": round(float(valid["category_correct"].mean()), 4)
+        if len(valid) else None,
+        "subscriber_id_correct": int(valid["subscriber_id_correct"].sum()),
+        "subscriber_id_accuracy_valid": round(
+            float(valid["subscriber_id_correct"].mean()), 4) if len(valid) else None,
+        "subscriber_id_correct_when_id_in_text": int(
+            present["subscriber_id_correct"].sum()),
+        "n_id_in_text": int(len(present)),
+        "subscriber_id_correctly_none_when_no_id_in_text": int(
+            absent["extracted_subscriber_id"].isna().sum()),
+        "n_no_id_in_text": int(len(absent)),
+        "subscriber_id_exists_failures": int(
+            (valid["subscriber_id_exists_in_subscribers"] == False).sum()),
+        "id_matches_text_failures": int(
+            (valid["id_matches_text"] == False).sum()),
+    }
+    return eval_df, summary
+
+
 def run_extraction():
     """Process all 150 tickets in file order. Returns (rows, summary)
     where rows are the dicts written to ticket_extractions.jsonl."""
@@ -146,4 +229,33 @@ def run_extraction():
     print(f"rate-limited responses recovered: {recovered}")
     print(f"wants_refund true: {summary['wants_refund_true']}; "
           f"null subscriber_id: {summary['null_subscriber_id']}")
+    # Ground-truth evaluation (added 2026-11-30, reporting only):
+    # extracted category vs tickets.true_category, extracted
+    # subscriber_id vs tickets.subscriber_id, existence in the
+    # subscriber table, and match to the ID stated in the ticket text.
+    clean_subs = ROOT / "data" / "clean" / "subscribers.csv"
+    if clean_subs.exists():
+        valid_ids = set(pd.read_csv(clean_subs)["subscriber_id"])
+    else:  # Part A has not been run in this checkout
+        valid_ids = set(pd.read_csv(
+            ROOT / "data" / "raw" / "subscribers.csv"
+        )["subscriber_id"].drop_duplicates())
+    eval_df, gt_summary = evaluate_extraction_ground_truth(
+        rows, tickets, valid_ids)
+    eval_df.to_csv(ROOT / "outputs" / "extraction_ground_truth.csv",
+                   index=False)
+    summary["ground_truth"] = gt_summary
+    print(f"ground truth (valid only, n={gt_summary['n_valid']}): "
+          f"category {gt_summary['category_correct']} correct "
+          f"({gt_summary['category_accuracy_valid']:.2%}); "
+          f"subscriber_id {gt_summary['subscriber_id_correct']} correct "
+          f"vs tickets.subscriber_id "
+          f"({gt_summary['subscriber_id_accuracy_valid']:.2%}) — "
+          f"{gt_summary['subscriber_id_correct_when_id_in_text']}/"
+          f"{gt_summary['n_id_in_text']} when the text states an ID, "
+          f"{gt_summary['subscriber_id_correctly_none_when_no_id_in_text']}/"
+          f"{gt_summary['n_no_id_in_text']} correctly None when it does not; "
+          f"ID-existence failures: {gt_summary['subscriber_id_exists_failures']}; "
+          f"ID-vs-text failures: {gt_summary['id_matches_text_failures']}")
+    print("wrote outputs/extraction_ground_truth.csv")
     return rows, summary

@@ -15,6 +15,12 @@ Outputs:
                                      zero_shot, few_shot (146 rows)
   outputs/ticket_extractions.jsonl   one line per ticket (150):
                                      ticket_id, status, attempts, record
+  outputs/extraction_ground_truth.csv  ground-truth evaluation of the
+                                     extractions (150): extracted category
+                                     vs true_category, extracted
+                                     subscriber_id vs tickets.subscriber_id,
+                                     existence in the subscriber table,
+                                     match to the ID in the ticket text
   outputs/rag_eval.csv               question, expected_file,
                                      top1_source, top1_similarity,
                                      hit_at_3, grounded_answer,
@@ -73,6 +79,7 @@ def run_part_d():
     print(f"\nWrote {out / 'ticket_classification.csv'} "
           f"({len(classification)} rows), "
           f"{out / 'ticket_extractions.jsonl'} ({len(extractions)} lines), "
+          f"{out / 'extraction_ground_truth.csv'}, "
           f"{out / 'rag_eval.csv'} ({len(rag_df)} rows) and "
           f"{out / 'retention_briefs.jsonl'} ({len(briefs)} lines).")
 

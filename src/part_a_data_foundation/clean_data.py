@@ -58,6 +58,13 @@ def clean_recharges(rech_raw, subs):
     print(rech["status"].value_counts().to_string())
     monthly = subs.set_index("subscriber_id")["monthly_recharge_inr"]
     amount_num = pd.to_numeric(rech["amount_inr"], errors="coerce")
+    n_negative = int((amount_num < 0).sum())
+    # Negative amounts are flagged and counted, never silently
+    # median-filled or dropped: there are none in the generated data,
+    # and changing them would change the clean row counts and the
+    # Part A revenue totals. The count is reported in
+    # outputs/validation_report.csv.
+    print(f"negative recharge amounts flagged: {n_negative}")
     n_rebuilt = int(amount_num.isna().sum())
     rech["amount_inr"] = amount_num.fillna(rech["subscriber_id"].map(monthly)).astype(int)
     print(f"amounts rebuilt from monthly_recharge_inr: {n_rebuilt}")

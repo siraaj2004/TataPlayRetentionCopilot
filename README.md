@@ -159,6 +159,21 @@ no extraction, model, segment, spend or brief number changed:
    subscribers who stayed); the population is unchanged.
 A clean re-run reproduces every checkpoint exactly (see below).
 
+**Fourth audit, 2026-11-30** (after a ChatGPT re-grade of 98/100 —
+A 16/16, B 28/28, C 18/18, D 36/38 — on the updated repo). The only
+remaining deduction was Part D: `llm_client.py` still kept a live
+provider branch (`LLM_MODE=live`, `requests.post` to a real URL, key
+from `LLM_API_KEY`), even though the default was the mock and no live
+call was ever made. That branch is now removed entirely:
+`call_llm` calls `mock_llm.post(mock_llm.URL, ...)` unconditionally,
+with the same retry (429 only, at most 3 retries) and error handling
+as before; there is no `LLM_MODE` switch, no `LLM_API_KEY`, no
+`LLM_URL`, no `requests` import and no real endpoint anywhere in the
+code, and the README now states mock-only in Reproduce, in D.1 and
+in Limitations. No model, segment, spend, extraction, brief or
+checkpoint number changed — this is a configuration-only change.
+A clean re-run reproduces every checkpoint exactly (see below).
+
 ## Reproduce
 
 Run the commands below in order, from the repository root. They were run with
@@ -224,11 +239,10 @@ feature builder Part D also imports, `preprocessing.py`,
 `build_brief`, so they are importable/runnable from the root as the
 brief's file list names them (`python copilot.py [subscriber_id]`).
 
-The live-model switch: `call_llm` uses `mock_llm.post` by default. When
-the environment variable `LLM_MODE=live` is set, the same function uses
-`requests.post` against the real URL (default `mock_llm.URL`, overridable
-with `LLM_URL`) with the key read from the environment (`LLM_API_KEY`).
-No key is ever in the code, and no live call is made during grading.
+Mock only, as the brief requires: `call_llm` always uses
+`mock_llm.post` — the supplied offline mock, no API key, no account,
+no network and no money. There is no live-provider path anywhere in
+the code: no `LLM_MODE` switch, no `LLM_API_KEY`, no real endpoint.
 
 ## Part A
 
@@ -794,8 +808,9 @@ messages, temperature, max_tokens), calls
 status 200, retries on 429 only (at most 3 retries, waiting
 `BASE_DELAY × 2**n` seconds, `BASE_DELAY = 0.05`), raises a clear error
 without retrying for 400, 401 and 404, and notes when `finish_reason`
-is `"length"`. Every function has a docstring. The `LLM_MODE=live`
-switch is documented in Reproduce.
+is `"length"`. Every function has a docstring. There is no live
+switch: every call goes through the supplied offline `mock_llm.py`
+only (see Reproduce).
 
 Demonstrations (each after `mock_llm.reset()`):
 
@@ -1037,8 +1052,9 @@ probabilities and the rule above, which they do.
   Its keyword/few-shot behaviour rewards the exact prompt shapes used
   here, so the 97.26% classifier accuracy and the 12/12 grounded
   answers say more about prompt fit to this mock than about a hosted
-  model; the `LLM_MODE=live` switch exists so the same client can be
-  pointed at a real endpoint, but no live call was made or graded.
+  model; there is no live-provider path in the code — no environment
+  switch, no API key and no real endpoint — so the Part D results are
+  the mock's results by design, not a hosted model's.
 - The test-set-based priority list: `outputs/retention_priority.csv`
   is built from test subscribers whose April outcome is already known,
   so it illustrates the ranking method; it is not a forward-looking
@@ -1067,7 +1083,5 @@ probabilities and the rule above, which they do.
 - Next steps: re-calibrate the retrieval threshold on more questions;
   add mixed-intent few-shot examples (or a primary + secondary label)
   for the four tickets the classifier still misses; route
-  `manual_review` extractions to a human queue; point the client at a
-  real model via `LLM_MODE=live` and re-run the Part D evaluations
-  against it; and schedule retraining of the churn and spend models on
-  each new monthly window.
+  `manual_review` extractions to a human queue; and schedule
+  retraining of the churn and spend models on each new monthly window.

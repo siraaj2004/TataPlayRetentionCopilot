@@ -3,23 +3,19 @@
 call_llm(messages, temperature=0.0, max_tokens=300) builds the
 Authorization: Bearer ... and Content-Type headers, builds the payload
 (model "openai/gpt-4o-mini", messages, temperature, max_tokens) and
-calls mock_llm.post(mock_llm.URL, ...) by default. It returns the
+calls mock_llm.post(mock_llm.URL, ...) unconditionally. It returns the
 text only on status 200; retries on 429 only, at most 3 retries,
 waiting BASE_DELAY x 2**n seconds before retry number n (n = 0, 1, 2;
 BASE_DELAY = 0.05); raises a clear error without retrying for 400,
 401 and 404; and notes when finish_reason is "length".
 
-A real endpoint is reachable by configuration alone: when the
-environment variable LLM_MODE=live is set, the same function uses
-requests.post against the real URL with the key read from the
-environment (LLM_API_KEY). No key is ever in the code, and no live
-call is made during grading. See the README for the switch.
+Mock only, as the brief requires: every call goes through the supplied
+offline mock_llm.py. There is no live-provider path in this file — no
+environment switch, no API key, no real endpoint, no network call.
 """
-import os
 import time
 
 import mock_llm
-import requests
 
 BASE_DELAY = 0.05
 MODEL = "openai/gpt-4o-mini"
@@ -31,15 +27,13 @@ class LLMError(Exception):
 
 
 def _post(messages, temperature, max_tokens):
-    """Send one request and return the mock/requests response object.
+    """Send one request and return the mock response object.
 
-    Uses mock_llm.post by default; when LLM_MODE=live is set, uses
-    requests.post against the real URL with the key from the
-    environment (LLM_API_KEY). The URL defaults to mock_llm.URL and
-    can be overridden with LLM_URL.
+    Mock only: always calls mock_llm.post(mock_llm.URL, ...).
+    There is no live-provider branch, no API key and no network call.
     """
     headers = {
-        "Authorization": f"Bearer {os.environ.get('LLM_API_KEY', 'mock-key')}",
+        "Authorization": "Bearer mock-key",
         "Content-Type": "application/json",
     }
     payload = {
@@ -48,9 +42,6 @@ def _post(messages, temperature, max_tokens):
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
-    if os.environ.get("LLM_MODE") == "live":
-        url = os.environ.get("LLM_URL", mock_llm.URL)
-        return requests.post(url, headers=headers, json=payload, timeout=60)
     return mock_llm.post(mock_llm.URL, headers=headers, json=payload)
 
 

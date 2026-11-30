@@ -18,7 +18,8 @@ Outputs:
   outputs/extraction_ground_truth.csv  ground-truth evaluation of the
                                      extractions (150): extracted category
                                      vs true_category, extracted
-                                     subscriber_id vs tickets.subscriber_id,
+                                     subscriber_id vs the ID stated in
+                                     the ticket text (regex TP#####),
                                      existence in the subscriber table,
                                      match to the ID in the ticket text
   outputs/rag_eval.csv               question, expected_file,

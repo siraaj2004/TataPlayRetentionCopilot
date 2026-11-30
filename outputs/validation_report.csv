@@ -23,7 +23,7 @@ recharges_exact_duplicates_removed,recharges,60,exact duplicate recharge rows re
 recharges_orphan_subscriber_id_removed,recharges,10,rows whose subscriber_id does not exist in subscribers.csv
 recharges_negative_amounts_raw,recharges,0,"negative amounts in raw data — flagged only, never filled"
 recharges_negative_amounts_clean,recharges,0,negative amounts in clean data
-recharges_non_numeric_amounts_rebuilt,recharges,366,amounts rebuilt from monthly_recharge_inr
+recharges_non_numeric_amounts_rebuilt,recharges,364,amounts rebuilt from monthly_recharge_inr
 recharges_clean_rows,recharges,12985,rows in data/clean/recharges.csv
 tickets_raw_rows,tickets,150,rows in data/raw/tickets.csv
 tickets_orphan_subscriber_id,tickets,0,tickets whose subscriber_id does not exist in subscribers.csv

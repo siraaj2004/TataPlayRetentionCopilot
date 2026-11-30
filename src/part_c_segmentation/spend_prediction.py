@@ -63,6 +63,13 @@ def fit_spend_models(subs):
     """Fit the three spend pipelines. Returns a dict with the split,
     the fitted pipelines, the per-model results and the best Ridge
     pipeline (used for the revenue-at-risk list)."""
+    # Assumption (explicit, README C.3(b)): fit only on subscribers
+    # who stayed (churned = 0), because next-cycle spend is only
+    # observed for them — a subscriber who left has no next-cycle
+    # recharge to learn from. The fitted model is still applied to
+    # every test subscriber in C.4, including those who left, to
+    # price their revenue at risk. Rows with a missing target are
+    # dropped, never filled.
     stayed = subs[subs["churned"] == 0].dropna(subset=["next_cycle_recharge_inr"])
     X = stayed[SPEND_FEATURES]
     y = stayed["next_cycle_recharge_inr"]

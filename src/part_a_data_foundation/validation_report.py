@@ -32,6 +32,15 @@ def build_validation_report(subs_raw, rech_raw, tickets_raw, subs, rech,
                             plans_raw=None):
     """Build the validation-report rows from raw and clean frames."""
     amount_num = pd.to_numeric(rech_raw["amount_inr"], errors="coerce")
+    # Amounts actually rebuilt by clean_data.py: non-numeric values
+    # among the rows that survive dedup + orphan removal (366 raw
+    # non-numeric values include 2 that were removed as duplicates /
+    # orphans first, so only 364 were rebuilt — fixed 2026-11-30,
+    # third audit; the audit report keeps the raw 366).
+    _kept = rech_raw.drop_duplicates()
+    _kept = _kept[_kept["subscriber_id"].isin(set(subs_raw["subscriber_id"]))]
+    n_rebuilt = int(pd.to_numeric(
+        _kept["amount_inr"], errors="coerce").isna().sum())
     clean_amount_num = pd.to_numeric(rech["amount_inr"], errors="coerce")
     valid_ids = set(subs["subscriber_id"])
     allowed_cities = {"Bengaluru", "Chennai", "Delhi", "Hyderabad",
@@ -121,7 +130,7 @@ def build_validation_report(subs_raw, rech_raw, tickets_raw, subs, rech,
          "count": int((clean_amount_num < 0).sum()),
          "detail": "negative amounts in clean data"},
         {"check": "recharges_non_numeric_amounts_rebuilt", "table": "recharges",
-         "count": int(amount_num.isna().sum()),
+         "count": n_rebuilt,
          "detail": "amounts rebuilt from monthly_recharge_inr"},
         {"check": "recharges_clean_rows", "table": "recharges",
          "count": len(rech), "detail": "rows in data/clean/recharges.csv"},

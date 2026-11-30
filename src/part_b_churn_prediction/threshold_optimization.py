@@ -38,7 +38,7 @@ def choose_thresholds(lr_grid, rf_grid, X_val, y_val):
     return chosen, selected_label
 
 
-def evaluate_on_test(chosen, X_test, y_test):
+def evaluate_on_test(chosen, X_test, y_test, selected_label=None):
     """Apply each model with its chosen threshold to the test set once.
     Returns {label: (proba, pred, cost)} and prints the comparison."""
     print("\nTest-set results (test used only now, once):")
@@ -58,12 +58,24 @@ def evaluate_on_test(chosen, X_test, y_test):
     no_action = int(COST_FN * int(y_test.sum()))
     offer_all = int(COST_FP * int((y_test == 0).sum()))
     print(f"No action: INR {no_action:,} | Offer everybody: INR {offer_all:,}")
-    print("Selection justification: the random forest was chosen on its "
-          "lower validation cost, not on its test score. It also catches "
-          "more churners than a single rule would, and its feature "
-          "importances give the retention desk a plain-language reason "
-          "for each flag (support calls, recency, tenure). Logistic "
-          "regression is easier to explain coefficient by coefficient, "
-          "but on validation it cost more, so the forest is the "
-          "better-value alert system here.")
+    # Selection justification, naming the model actually selected on
+    # validation cost (fixed 2026-11-30, third audit: this text used
+    # to hardcode "the random forest", which would have lied if the
+    # validation costs ever flipped the selection).
+    if selected_label is not None:
+        print(f"Selection justification: {selected_label} was chosen on "
+              "its lower validation cost, not on its test score.")
+        if selected_label == "RandomForest":
+            print("It also catches more churners than a single rule "
+                  "would, and its feature importances give the "
+                  "retention desk a plain-language reason for each "
+                  "flag (support calls, recency, tenure). Logistic "
+                  "regression is easier to explain coefficient by "
+                  "coefficient, but on validation it cost more, so "
+                  "the forest is the better-value alert system here.")
+        else:
+            print("Logistic regression is easier to explain "
+                  "coefficient by coefficient, and on validation it "
+                  "cost less, so it is the better-value alert system "
+                  "here.")
     return test_results, no_action

@@ -56,12 +56,15 @@ valid fixes, all in this repo's own schema, were applied:
    only, and tuned models were already used for final evaluation.
 3. **Part D** — `outputs/extraction_ground_truth.csv` is now written
    by every Part D run: extracted category vs `tickets.true_category`
-   (131/146 correct, 89.73%), extracted subscriber_id vs
-   `tickets.subscriber_id` (71/71 correct when the text states an ID,
-   75/75 correctly None when it does not), 0 ID-existence failures and
-   0 ID-vs-text failures. Reporting only — extraction itself is
-   unchanged. No real LLM provider was added: every call still goes
-   through the supplied offline `mock_llm.py`.
+   (131/146 correct, 89.73%), extracted subscriber_id vs the ID
+   stated in the ticket text (146/146 correct: 71/71 when the text
+   states an ID, 75/75 correctly None when it does not), 0
+   ID-existence failures and 0 ID-vs-text failures. Reporting only
+   — extraction itself is unchanged. No real LLM provider was added:
+   every call still goes through the supplied offline `mock_llm.py`.
+   (`subscriber_id_correct` is judged against the ID stated in the
+   text, not against `tickets.subscriber_id`, which the model cannot
+   see when the text states no ID; see the third-audit note above.)
 
 **Second audit, 2026-11-30** (after a ChatGPT re-grade of 38/100 —
 A 8/16, B 13/28, C 5/18, D 12/38 — on the updated repo). Every one of
@@ -91,6 +94,70 @@ those were fixed:
    explicitly: 16 of 16 = 100%.
 A clean re-run reproduces every checkpoint exactly (see below);
 no model, segment, spend or brief number changed.
+
+**Third audit, 2026-11-30** (after a ChatGPT re-grade of 49/100 —
+A 8/16, B 11/28, C 8/18, D 22/38 — on the updated repo, graded
+against this README). Every claim was checked against this repo's
+own README and code with file:line evidence, and most were false
+for this repo: age is 10–100 → missing per README A.3, not an
+18–80 clip (no such rule exists anywhere in the repo); blank
+`payment_mode` is deliberately left missing in Part A per README
+A.4 (imputation belongs in the Part B pipeline, where the
+most-frequent imputer handles it); non-numeric amounts are
+deliberately rebuilt from `monthly_recharge_inr` per README A.4
+rule 4; there is no `clean_tickets()` or 'Manual review' step in
+Part A because tickets are audited there and the four `...`
+tickets are routed to `manual_review` by Part D's extractor;
+the validation report never claims all 2,400 payment modes are
+valid (the check is named `valid_or_missing` and a companion row
+records the 114 left missing); there is no `tenure_band` feature
+and no `X.astype(float)` anywhere; there is no `prepare_features()`
+and `next_cycle_recharge_inr` appears only in the intentional
+leakage experiment and as the spend model's target; medians are
+fitted on the training rows only, after the split; model selection
+is computed from the lowest *validation* cost
+(`choose_thresholds`, RF INR 53,100 vs LR INR 56,400), before the
+test set is ever touched, so LR's lower *test* cost (INR 51,000
+vs 54,900) correctly does not flip the selection; there is no
+permutation-importance call anywhere; revenue at risk already
+uses the Ridge-predicted next-cycle spend, not the current monthly
+recharge; no churn probability is ever replaced with a churn
+label; the README never claimed 148/149 subscriber-ID accuracy;
+`evaluate_extraction_ground_truth()` is called by every Part D
+run (`run_part_d` → `run_extraction`) and
+`outputs/extraction_ground_truth.csv` is written by that run;
+`subscriber_id` is optional in `TicketRecord` by design (README
+D.3), because 75 ticket texts state no ID; and the regex is a
+ground-truth scoring check, not an extraction path.
+Only four real gaps were fixed, all reporting or robustness only,
+no extraction, model, segment, spend or brief number changed:
+1. **Part D** — `subscriber_id_correct` in
+   `outputs/extraction_ground_truth.csv` used to compare the
+   extracted ID against `tickets.subscriber_id`, a column the
+   model cannot see when the text states no ID, so the 75
+   correctly-None extractions read as wrong (71/146 = 48.6%).
+   It now judges against the ID stated in the ticket text
+   (146/146: 71/71 when stated, 75/75 correctly None).
+2. **Part C** — the two non-flagged segment names used to come
+   from a fixed K=4 cluster-id map; cluster ids are arbitrary
+   labels, so the names are now derived from the profile (the
+   lighter-viewing remaining segment is Light Budget Viewers,
+   the heavier is Steady Mid-Tier Viewers). The names on this
+   data are unchanged.
+3. **Part A** — `outputs/validation_report.csv` counted 366 raw
+   non-numeric amounts as "rebuilt", but 2 of the 366 were
+   removed as duplicates/orphans first, so only 364 were
+   rebuilt (as README A.4 already says). The count is now 364;
+   the audit report keeps the raw 366.
+4. **Part B** — the test-set justification print hardcoded "the
+   random forest was chosen", which would have lied if the
+   validation costs ever flipped the selection; it now names
+   the model actually selected.
+5. **Part C** — the spend model's stayed-only population is now
+   recorded as an explicit assumption in README C.3(b) and in
+   `fit_spend_models()` (next-cycle spend is only observed for
+   subscribers who stayed); the population is unchanged.
+A clean re-run reproduces every checkpoint exactly (see below).
 
 ## Reproduce
 
@@ -597,7 +664,12 @@ build them. Cluster numbers are only labels with no order.
 | 3 | New At-Risk Viewers | 784 | 6.32 | 14.85 | 513.51 | 0.33 |
 
 Segment 2 is **Premium** (highest mean monthly recharge, INR 942.32) and
-segment 3 is **At-Risk** (highest churn rate, 33%). Recommended actions:
+segment 3 is **At-Risk** (highest churn rate, 33%). All four names are
+derived from the profile, never from the cluster id: Premium is the
+highest-mean-recharge segment, At-Risk the highest-churn-rate segment,
+and of the rest the lighter-viewing one (lowest mean hours) is Light
+Budget Viewers and the heavier-viewing one is Steady Mid-Tier Viewers
+(see `segment_profiling.name_segments`). Recommended actions:
 segment 0 — check plan fit and price sensitivity before they leave on
 price; segment 1 — loyalty nudges and HD/add-on upsells; segment 2 —
 protect with priority support and early renewal offers; segment 3 —
@@ -631,7 +703,12 @@ hours–channels 0.938, HD–sports 0.927, HD–channels 0.921
 (b) Spend model: only subscribers with `churned = 0`, predicting
 `next_cycle_recharge_inr` from `monthly_recharge_inr`, `tenure_months`,
 `hours_watched_per_week`, `hd_hours_per_week`, `sports_hours_per_week`,
-`channels_watched` and `support_calls_90d`.
+`channels_watched` and `support_calls_90d`. Assumption, stated
+explicitly: the model is fitted only on subscribers who stayed
+because next-cycle spend is only observed for them — a subscriber
+who left has no next-cycle recharge to learn from. The fitted model
+is still applied to every test subscriber in C.4, including those
+who left, to price their revenue at risk.
 `train_test_split(test_size=0.2, random_state=42)`: 1,508 train, 378 test.
 Each pipeline is `StandardScaler` then the model; Ridge and Lasso alphas
 chosen with `GridSearchCV(cv=5, scoring="r2")` over

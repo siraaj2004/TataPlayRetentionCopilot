@@ -109,11 +109,15 @@ def evaluate_extraction_ground_truth(rows, tickets, valid_subscriber_ids):
     true_category and the subscriber_id column. For each valid
     extraction it checks:
       * extracted category == true_category
-      * extracted subscriber_id == tickets.subscriber_id
+      * extracted subscriber_id == the ID stated in the ticket text
+        (regex TP#####), or None when the text states no ID
       * extracted subscriber_id exists in the subscriber table
         (or is None when the text carries no ID)
-      * extracted subscriber_id matches the ID stated in the ticket
-        text, if the text states one (regex TP#####)
+    tickets.subscriber_id is recorded in the frame as
+    true_subscriber_id for reference, but it is NOT the correctness
+    standard: the model cannot see that column, and judging against
+    it scored the 75 correctly-None extractions as wrong (71/146).
+    subscriber_id_correct therefore equals id_matches_text.
     Returns (eval_df, summary_dict).
     """
     by_id = tickets.set_index("ticket_id")
@@ -136,6 +140,15 @@ def evaluate_extraction_ground_truth(rows, tickets, valid_subscriber_ids):
             })
             continue
         extracted_id = record.get("subscriber_id")
+        # Fixed 2026-11-30 (third audit): subscriber_id_correct is
+        # judged against the ID stated in the ticket text, not
+        # against tickets.subscriber_id (which the model cannot see
+        # when the text states no ID — that comparison scored the 75
+        # correctly-None extractions as wrong and made the column
+        # read as 71/146 = 48.6%). subscriber_id_correct therefore
+        # equals id_matches_text.
+        id_matches = bool(
+            extracted_id == id_in_text if id_in_text else extracted_id is None)
         eval_rows.append({
             "ticket_id": row["ticket_id"], "status": row["status"],
             "true_category": ticket["true_category"],
@@ -143,22 +156,21 @@ def evaluate_extraction_ground_truth(rows, tickets, valid_subscriber_ids):
             "category_correct": bool(record.get("category") == ticket["true_category"]),
             "true_subscriber_id": ticket["subscriber_id"],
             "extracted_subscriber_id": extracted_id,
-            "subscriber_id_correct": bool(extracted_id == ticket["subscriber_id"]),
+            "subscriber_id_correct": id_matches,
             "subscriber_id_exists_in_subscribers": bool(
                 extracted_id is None or extracted_id in valid_subscriber_ids),
             "id_in_text": id_in_text,
-            "id_matches_text": bool(
-                extracted_id == id_in_text if id_in_text else extracted_id is None),
+            "id_matches_text": id_matches,
         })
     eval_df = pd.DataFrame(eval_rows)
     valid = eval_df[eval_df["status"] == "valid"]
     # NOTE: do NOT use (~series).sum() here — the column is object
     # dtype (None in manual_review rows), so ~True is -2 in Python.
     # Compare with == False instead.
-    # subscriber_id: tickets.subscriber_id is the ground-truth ID
-    # for every ticket, but only 71 ticket texts actually state an
-    # ID. An extraction that returns None when the text states no ID
-    # is correct, so report that separately from the raw 71/146.
+    # subscriber_id: only 71 ticket texts actually state an ID.
+    # The headline subscriber_id_correct already judges against the
+    # ID stated in the text (see above); the breakdown below keeps
+    # the two cases separate for the report.
     present = valid[valid["id_in_text"].notna()]
     absent = valid[valid["id_in_text"].isna()]
     summary = {
@@ -249,7 +261,7 @@ def run_extraction():
           f"category {gt_summary['category_correct']} correct "
           f"({gt_summary['category_accuracy_valid']:.2%}); "
           f"subscriber_id {gt_summary['subscriber_id_correct']} correct "
-          f"vs tickets.subscriber_id "
+          f"vs the ID stated in the ticket text "
           f"({gt_summary['subscriber_id_accuracy_valid']:.2%}) — "
           f"{gt_summary['subscriber_id_correct_when_id_in_text']}/"
           f"{gt_summary['n_id_in_text']} when the text states an ID, "

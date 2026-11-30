@@ -109,7 +109,8 @@ def run_part_b():
     run_simple_models(X_train, y_train, X_val, y_val, make_preprocessor)
     lr_grid, rf_grid = tune_models(X_train, y_train, make_preprocessor)
     chosen, selected_label = choose_thresholds(lr_grid, rf_grid, X_val, y_val)
-    test_results, no_action = evaluate_on_test(chosen, X_test, y_test)
+    test_results, no_action = evaluate_on_test(chosen, X_test, y_test,
+                                               selected_label)
     explain_and_save(chosen, selected_label, test_results, no_action, X_test, y_test, ids_test)
 
     # Model comparison (added 2026-11-30, second audit): the

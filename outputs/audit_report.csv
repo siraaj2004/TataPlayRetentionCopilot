@@ -1,0 +1,23 @@
+check,table,count,detail
+raw_rows,subscribers,2415,rows in data/raw/subscribers.csv
+exact_duplicates,subscribers,15,exact duplicate rows
+distinct_subscriber_id,subscribers,2400,distinct subscriber_id
+blank_age,subscribers,99,blank age values
+age_outside_10_100,subscribers,6,age values outside 10-100
+blank_payment_mode,subscribers,116,blank payment_mode values
+distinct_city_spellings,subscribers,22,distinct raw city spellings
+distinct_auto_renew_spellings,subscribers,6,distinct raw auto_renew spellings
+blank_next_cycle_recharge_inr,subscribers,516,blank next_cycle_recharge_inr values
+raw_rows,recharges,13055,rows in data/raw/recharges.csv
+exact_duplicates,recharges,60,exact duplicate rows
+distinct_recharge_id,recharges,12995,distinct recharge_id
+non_numeric_amounts,recharges,366,amount_inr values that are not plain numbers
+negative_amounts,recharges,0,negative recharge amounts
+distinct_status_spellings,recharges,6,distinct raw status spellings
+orphan_subscriber_id,recharges,10,rows whose subscriber_id does not exist in subscribers.csv
+raw_rows,tickets,150,rows in data/raw/tickets.csv
+exact_duplicates,tickets,0,exact duplicate rows
+distinct_ticket_id,tickets,150,distinct ticket_id
+orphan_subscriber_id,tickets,0,rows whose subscriber_id does not exist in subscribers.csv
+unreadable_text,tickets,4,tickets with text '...'
+missing_subscriber_id,tickets,0,tickets with no subscriber_id

@@ -192,6 +192,15 @@ def run_rag_evaluation():
     summary["small_grounded_ok"] = grounded_ok_small
     summary["grounded_ok"] = grounded_ok
     summary["fallback_ok"] = fallback_ok
+    # Overall accuracy (added 2026-11-30, second audit): grounded
+    # answers on the 12 answerable questions plus correct fallbacks
+    # on the 4 unanswerable ones, out of all 16 questions. It was
+    # previously only implied by the two separate counts.
+    summary["overall_accuracy"] = round(
+        (grounded_ok + fallback_ok) / len(eval_df), 4)
+    summary["n_questions"] = int(len(eval_df))
+    print(f"overall RAG accuracy: {grounded_ok + fallback_ok} of "
+          f"{len(eval_df)} = {summary['overall_accuracy']:.2%}")
     print(f"chunks (200/30): {len(small_chunks)}; expected fact in "
           f"top-3 chunks: {facts_in_top3} of 12; grounded answers "
           f"containing it: {grounded_ok_small} of 12")

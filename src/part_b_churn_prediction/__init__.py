@@ -12,7 +12,9 @@ every Part B task in the brief, in order:
   5 GridSearchCV tuning (StratifiedKFold 5, scoring f1, train only)
   6 cost-based threshold on validation, then ONE evaluation on test
   7 feature importance / coefficients, save + reload the selected
-    model, write outputs/test_scores.csv
+    model, write outputs/test_scores.csv and
+    outputs/model_comparison.csv (tuned params, validation
+    threshold/cost and test results for both tuned models)
 
 Run from the repository root:
     python -m src.part_b_churn_prediction
@@ -20,7 +22,13 @@ Run from the repository root:
 """
 import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+)
 from sklearn.model_selection import train_test_split
 
 from .evaluate_model import explain_and_save
@@ -103,6 +111,41 @@ def run_part_b():
     chosen, selected_label = choose_thresholds(lr_grid, rf_grid, X_val, y_val)
     test_results, no_action = evaluate_on_test(chosen, X_test, y_test)
     explain_and_save(chosen, selected_label, test_results, no_action, X_test, y_test, ids_test)
+
+    # Model comparison (added 2026-11-30, second audit): the
+    # validation/test comparison of the two tuned models was
+    # previously printed only. Writing it to
+    # outputs/model_comparison.csv changes no number — it records
+    # the tuned parameters, best CV F1, cheapest validation
+    # threshold/cost and the once-only test result per model.
+    grids = {"LogisticRegression": lr_grid, "RandomForest": rf_grid}
+    comp_rows = []
+    for label, (model, thr, val_cost) in chosen.items():
+        proba, pred, test_cost = test_results[label]
+        tn, fp, fn, tp = confusion_matrix(
+            y_test, pred, labels=[0, 1]).ravel()
+        grid = grids[label]
+        comp_rows.append({
+            "model": label,
+            "tuned_best_params": str(grid.best_params_),
+            "best_cv_f1": round(float(grid.best_score_), 4),
+            "validation_threshold": thr,
+            "validation_cost_inr": val_cost,
+            "test_tn": int(tn), "test_fp": int(fp),
+            "test_fn": int(fn), "test_tp": int(tp),
+            "test_precision": round(float(precision_score(
+                y_test, pred, zero_division=0)), 3),
+            "test_recall": round(float(recall_score(
+                y_test, pred, zero_division=0)), 3),
+            "test_f1": round(float(f1_score(
+                y_test, pred, zero_division=0)), 3),
+            "test_cost_inr": int(test_cost),
+            "selected": label == selected_label,
+        })
+    comp = pd.DataFrame(comp_rows)
+    comp.to_csv("outputs/model_comparison.csv", index=False)
+    print("\nwrote outputs/model_comparison.csv")
+    print(comp.to_string(index=False))
 
 
 __all__ = ["run_part_b"]

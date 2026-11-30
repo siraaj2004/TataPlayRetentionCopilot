@@ -25,6 +25,9 @@ Outputs:
                                      top1_source, top1_similarity,
                                      hit_at_3, grounded_answer,
                                      ungrounded_answer (16 rows)
+  outputs/rag_summary.csv            one row per RAG measure
+                                     (top-3/top-1 hits, grounded and
+                                     fallback counts, overall accuracy)
   outputs/retention_briefs.jsonl     one line per priority subscriber
                                      (15): facts + validated brief
 
@@ -68,8 +71,25 @@ def run_part_d():
             f.write(json.dumps(row) + "\n")
 
     print("\n########## D.4 Retrieval + policy assistant ##########")
-    rag_df, _ = run_rag_evaluation()
+    rag_df, rag_summary = run_rag_evaluation()
     rag_df.to_csv(out / "rag_eval.csv", index=False)
+    # Explicit RAG summary (added 2026-11-30, second audit): the
+    # overall accuracy was previously only implied by the separate
+    # grounded/fallback counts. Writing it changes no number.
+    pd.DataFrame([
+        {"measure": "n_questions", "value": rag_summary["n_questions"]},
+        {"measure": "n_answerable", "value": rag_summary["n_answerable"]},
+        {"measure": "top3_hits", "value": rag_summary["top3_hits"]},
+        {"measure": "top1_correct", "value": rag_summary["top1_correct"]},
+        {"measure": "keyword_top1_correct",
+         "value": rag_summary["keyword_top1_correct"]},
+        {"measure": "grounded_ok", "value": rag_summary["grounded_ok"]},
+        {"measure": "fallback_ok", "value": rag_summary["fallback_ok"]},
+        {"measure": "overall_accuracy",
+         "value": rag_summary["overall_accuracy"]},
+    ]).to_csv(out / "rag_summary.csv", index=False)
+    print(f"wrote {out / 'rag_summary.csv'} "
+          f"(overall accuracy {rag_summary['overall_accuracy']:.2%})")
 
     print("\n########## D.5 Retention briefs ##########")
     briefs = run_briefs()

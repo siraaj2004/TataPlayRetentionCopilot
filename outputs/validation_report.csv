@@ -1,4 +1,17 @@
 check,table,count,detail
+subscribers_city_valid,subscribers,2400,clean city in the 7 allowed cities (of 2400)
+subscribers_auto_renew_valid,subscribers,2400,clean auto_renew is Yes/No (of 2400)
+subscribers_churned_valid,subscribers,2400,clean churned is 0/1 (of 2400)
+subscribers_plan_id_valid,subscribers,2400,clean plan_id in P01-P06 (of 2400)
+subscribers_payment_mode_valid_or_missing,subscribers,2400,clean payment_mode in UPI/Card/NetBanking/Cash or missing (of 2400)
+subscribers_age_in_range_or_missing,subscribers,2400,clean age in 10-100 or missing (of 2400)
+subscribers_plan_id_in_plans,subscribers,2400,clean plan_id exists in plans.csv (of 2400)
+recharges_status_valid,recharges,12985,clean status in success/failed/pending (of 12985)
+recharges_amount_numeric_clean,recharges,12985,clean amount_inr parses as a number (of 12985)
+recharges_date_parseable_clean,recharges,12985,clean recharge_date parses as a date (of 12985)
+recharges_clean_orphan_subscriber_id,recharges,0,clean recharges whose subscriber_id is not in clean subscribers (0 expected)
+tickets_true_category_valid,tickets,150,raw true_category in the 4 labels (of 150)
+plans_rows,plans,6,rows in plans.csv (6 expected)
 subscribers_raw_rows,subscribers,2415,rows in data/raw/subscribers.csv
 subscribers_exact_duplicates_removed,subscribers,15,exact duplicate subscriber rows removed
 subscribers_clean_rows,subscribers,2400,rows in data/clean/subscribers.csv

@@ -1,0 +1,9 @@
+measure,value
+n_questions,16.0
+n_answerable,12.0
+top3_hits,12.0
+top1_correct,12.0
+keyword_top1_correct,9.0
+grounded_ok,12.0
+fallback_ok,4.0
+overall_accuracy,1.0

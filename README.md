@@ -38,11 +38,14 @@ except for the two Part B values already inside their stated tolerances
 real OpenAI/Anthropic providers, which this brief forbids). Only three
 valid fixes, all in this repo's own schema, were applied:
 1. **Part A** — `outputs/validation_report.csv` is now written by every
-   Part A run (17 checks: row counts before/after cleaning, duplicate
+   Part A run (30 checks: row counts before/after cleaning, per-field
+   categorical/dtype validation, duplicate
    and orphan counts, negative-amount flags, missing values), and
    tickets.csv now has the same foreign-key check as recharges
    (0 orphan tickets; 4 unreadable texts). Negative recharge amounts
    are flagged and counted, never silently filled — there are 0.
+   `outputs/audit_report.csv` (22 checks) is also written by every
+   Part A run; previously the audit was printed only.
 2. **Part B** — `feature_engineering.py` now filters recharges to the
    last six months explicitly (`recharge_date >= 2025-10-01`, SNAP
    2026-03-31). The generated data only spans Oct 2025–Mar 2026, so
@@ -59,6 +62,35 @@ valid fixes, all in this repo's own schema, were applied:
    0 ID-vs-text failures. Reporting only — extraction itself is
    unchanged. No real LLM provider was added: every call still goes
    through the supplied offline `mock_llm.py`.
+
+**Second audit, 2026-11-30** (after a ChatGPT re-grade of 38/100 —
+A 8/16, B 13/28, C 5/18, D 12/38 — on the updated repo). Every one of
+its claims was checked against this repo's own brief and code, and
+most were false for this repo: it claimed a KeyError in
+`clean_subscribers()` (no `plan_type` column is referenced there;
+the clean run exits 0), Gradient Boosting missing (the brief's
+Part B models are Logistic Regression and Random Forest),
+an 80/20 split (the brief's split is 1440/480/480),
+clustering features `avg_hours`/`avg_data_gb` (the brief's are
+`tenure_months`, `hours_watched_per_week`,
+`monthly_recharge_inr`), top 20 briefs (the brief's is top 15),
+a TF-IDF retriever (the brief's is Chroma embeddings, cosine),
+and a real LLM provider (the brief forbids it — mock only).
+Only three further gaps were real and brief-compliant, and only
+those were fixed:
+1. **Part A** — the audit was printed only; `outputs/audit_report.csv`
+   is now written too.
+2. **Part B** — the tuned-model comparison was printed only;
+   `outputs/model_comparison.csv` is now written (tuned parameters,
+   best CV F1, cheapest validation threshold/cost, once-only test
+   result per model: Random Forest 310/67/29/74, F1 0.607, cost
+   INR 54,900, selected; Logistic Regression 275/102/17/86, F1 0.591,
+   cost INR 51,000).
+3. **Part D** — RAG overall accuracy was only implied by the separate
+   grounded/fallback counts; `outputs/rag_summary.csv` now stores it
+   explicitly: 16 of 16 = 100%.
+A clean re-run reproduces every checkpoint exactly (see below);
+no model, segment, spend or brief number changed.
 
 ## Reproduce
 

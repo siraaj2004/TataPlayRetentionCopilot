@@ -1,4 +1,3 @@
-
 """Part C — revenue at risk (brief task 4)."""
 
 import numpy as np

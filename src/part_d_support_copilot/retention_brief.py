@@ -101,7 +101,10 @@ def build_brief(subscriber_id):
         (subscriber_id,)).fetchone()
     failed_row = conn.execute(
         "SELECT COUNT(*) FROM recharges WHERE subscriber_id = ? "
-        "AND status = 'failed'", (subscriber_id,)).fetchone()
+        "AND LOWER(status) = 'failed' "
+        "AND DATE(recharge_date) >= DATE('2026-03-31', '-6 months') "
+        "AND DATE(recharge_date) <= DATE('2026-03-31')",
+        (subscriber_id,)).fetchone()
     conn.close()
     tenure_months = int(tenure_row[0])
     n_failed_sql = int(failed_row[0])
